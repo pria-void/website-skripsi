@@ -1,0 +1,172 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum StatusKonsultasi {
+  DIBUKA
+  DITUTUP
+  MENUNGGU_ADMIN
+}
+
+enum StatusPesanan {
+  DALAM_KERANJANG
+  MENUNGGU_PEMBAYARAN
+  MENUNGGU_KONFIRMASI
+  DIPROSES
+  DIKIRIM
+  SELESAI
+  DIBATALKAN
+}
+
+model Konsultasi {
+  id_konsultasi  Int              @id @default(autoincrement())
+  subjek         String
+  status         StatusKonsultasi @default(DIBUKA)
+  dibuatPada     DateTime         @default(now())
+  diperbaruiPada DateTime         @updatedAt
+
+  id_pelanggan String
+  pelanggan    User   @relation("KonsultasiPelanggan", fields: [id_pelanggan], references: [id])
+
+  id_admin String?
+  admin    User?   @relation("KonsultasiAdmin", fields: [id_admin], references: [id])
+
+  pesan Pesan[]
+
+  @@map("konsultasi")
+}
+
+model Pesan {
+  id_pesan    Int      @id @default(autoincrement())
+  konten      String   @db.Text
+  fileUrl     String?
+  dikirimPada DateTime @default(now())
+  sudahDibaca Boolean  @default(false)
+
+  id_konsultasi Int
+  konsultasi    Konsultasi @relation(fields: [id_konsultasi], references: [id_konsultasi])
+
+  id_pengirim String
+  pengirim    User   @relation(fields: [id_pengirim], references: [id])
+
+  @@map("pesan")
+}
+
+model User {
+  id                 String  @id @map("id_pelanggan")
+  password_pelanggan String? @db.VarChar(255)
+  nama_pelanggan     String? @db.VarChar(50)
+  alamat_pelanggan   String? @db.VarChar(250)
+  email_pelanggan    String  @unique
+  imageUrl           String?
+
+  role     String @default("user")
+  id_actor Int    @map("id_actor")
+  actor    Actor  @relation(fields: [id_actor], references: [id_actor])
+
+  pesanan      Pesanan[]
+  customProduk CustomProduk[]
+
+  konsultasiDimulai   Konsultasi[] @relation("KonsultasiPelanggan") // Konsultasi yang dimulai oleh user ini
+  konsultasiDitangani Konsultasi[] @relation("KonsultasiAdmin") // Konsultasi yang ditangani oleh user ini (jika dia admin)
+  pesanDikirim        Pesan[] // Semua pesan yang pernah dikirim oleh user ini
+
+  @@map("user")
+}
+
+model Actor {
+  id_actor Int     @id @default(autoincrement()) @map("id_actor")
+  nama     String?
+  users    User[]
+
+  @@map("Actor")
+}
+
+model CustomProduk {
+  id_costume   Int       @id @default(autoincrement()) @map("id_costume")
+  id_pelanggan String    @map("id_pelanggan")
+  id_warna     Int       @map("id_warna")
+  id_bahan     Int       @map("id_bahan")
+  id_motif     Int       @map("id_motif")
+  harga        Int?
+  user         User      @relation(fields: [id_pelanggan], references: [id])
+  warna        Warna     @relation(fields: [id_warna], references: [id_warna])
+  bahan        Bahan     @relation(fields: [id_bahan], references: [id_bahan])
+  motif        Motif     @relation(fields: [id_motif], references: [id_motif])
+  pesanan      Pesanan[]
+
+  @@map("custom_produk")
+}
+
+model Pesanan {
+  id_pesanan        Int      @id @default(autoincrement()) @map("id_pesanan")
+  tanggal           DateTime @default(now())
+  kuantitas         Int
+  id_pelanggan      String   @map("id_pelanggan")
+  total_harga       Int?
+  id_produk         Int?     @map("id_produk")
+  id_costume        Int?     @map("id_costume")
+  alamat_pengiriman String?
+
+  status             StatusPesanan @default(MENUNGGU_PEMBAYARAN)
+  buktiPembayaranUrl String?       @db.Text
+
+  user         User          @relation(fields: [id_pelanggan], references: [id])
+  produk       Produk?       @relation(fields: [id_produk], references: [id_produk])
+  customProduk CustomProduk? @relation(fields: [id_costume], references: [id_costume])
+
+  @@map("pesanan")
+}
+
+model Produk {
+  id_produk   Int       @id @default(autoincrement()) @map("id_produk")
+  nama_produk String    @db.VarChar(50)
+  deskripsi   String    @db.VarChar(50)
+  stok        Int
+  harga       Int
+  pesanan     Pesanan[]
+  hargaDiskon Int?
+  imageUrl    String?
+  rating      Int?
+  kategori    String?
+  brand       String?
+
+  @@map("produk")
+}
+
+model Bahan {
+  id_bahan     Int            @id @default(autoincrement()) @map("id_bahan")
+  nama_bahan   String
+  harga        Int
+  imageUrl     String?        @db.Text
+  customProduk CustomProduk[]
+
+  @@map("table_bahan")
+}
+
+model Motif {
+  id_motif     Int            @id @default(autoincrement()) @map("id_motif")
+  nama_motif   String?
+  harga        Int?
+  imageUrl     String?        @db.Text
+  customProduk CustomProduk[]
+
+  @@map("table_motif")
+}
+
+model Warna {
+  id_warna     Int            @id @default(autoincrement()) @map("id_warna")
+  nama_warna   String?
+  kode_hex     String?
+  customProduk CustomProduk[]
+
+  @@map("table_warna")
+}
